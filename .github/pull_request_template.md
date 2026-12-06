@@ -25,4 +25,4 @@ Closes #
 <!-- What you left out on purpose, and why. Delete if nothing. -->
 
 ## Who did the work
-<!-- Model and harness. -->
+<!-- The model and harness, when an agent did the work. Delete otherwise. -->
