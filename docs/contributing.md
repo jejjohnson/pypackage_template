@@ -54,20 +54,6 @@ Issue templates live in `.github/ISSUE_TEMPLATE/`:
 
 Each section carries a one-line hint. Delete a section the hint marks as optional when it does not apply. Every template ends with `## Related`, for issues that give context; parents, children and blockers are native links, not lists in the body.
 
----|---|
-| `Epic — Wave (L1)` | Opening a new release-scoped wave |
-| `Epic — Theme (L2)` | Grouping related issues inside a wave |
-| `Feature / Enhancement` | One substantial deliverable |
-| `Design / ADR` | Resolve an open design question for a new API |
-| `Bug report` | Something isn't working |
-| `Research / Comparative Analysis` | Study prior art (external repo, paper) and produce a prioritized roadmap of follow-up issues |
-
-Feature + Design templates include two **optional** sections for context-heavy issues:
-
-- **Design Snapshot** — paste API sketches, code examples, or excerpts from private / external design docs so the issue is self-contained.
-- **Mathematical Notes** — equations, sign conventions, numerical considerations.
-
-Delete either section if not relevant. Both exist so that an implementer (human or AI agent) can work on the issue without opening other repos or channels.
 
 ---
 

@@ -56,8 +56,13 @@ ALWAYS = (
     ".github/workflows/add-to-project.yml",
     ".github/scripts/add-to-project.sh",
     ".github/scripts/stack-position.sh",
-    "scripts/review_guidelines.py",
+    ".github/scripts/link-issues.sh",
 )
+
+# Not synced: scripts/review_guidelines.py imports cyclopts and loguru, which a
+# target may not install, and it needs the target's own Review guidelines in
+# AGENTS.md. A repository adds it, with its test and poe task, when it writes
+# that section.
 
 # Paths this script once managed and the template has since dropped. A
 # directory is removed with everything under it. A target loses a path only
