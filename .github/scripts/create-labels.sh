@@ -44,6 +44,8 @@ create "type:refactor"    "d4c5f9" "Restructure code without changing what it co
 create "type:chore"       "c5def5" "Engineering maintenance"
 create "type:docs"        "0075ca" "Documentation work"
 create "type:research"    "bfe5bf" "Comparative analysis / prior-art survey / investigation"
+create "research:survey"     "bfe5bf" "Research that maps an external library or paper onto ours"
+create "research:experiment" "bfe5bf" "Research that settles a question by experiment"
 
 echo "Creating area:* labels..."
 create "area:engineering" "0e8a16" "Build, packaging, CI, tooling"

@@ -42,7 +42,7 @@ TARGET_DIR = ".github/ISSUE_TEMPLATE"
 
 # Templates this script once managed and the template has since dropped.
 # A target loses one only when the source no longer has it.
-RETIRED = ("epic-wave.md", "epic-theme.md")
+RETIRED = ("epic-wave.md", "epic-theme.md", "research.md")
 
 app = cyclopts.App(help="Sync .github/ISSUE_TEMPLATE from pypackage_template.")
 
@@ -257,7 +257,7 @@ def commit(
 def labels(
     paths: list[Path], *, skip: list[str] | None = None, dry_run: bool = False
 ) -> None:
-    """Create the ``type:*`` labels a repository lacks on GitHub.
+    """Create the ``type:*`` and ``research:*`` labels a repository lacks.
 
     Existing labels are left as they are. The names, colours and descriptions
     come from ``.github/scripts/create-labels.sh``.
@@ -267,7 +267,9 @@ def labels(
         skip: Repository folder names to leave out.
         dry_run: Log the labels that would be created, and create none.
     """
-    pattern = re.compile(r'^create "(type:[^"]+)"\s+"([0-9a-f]{6})"\s+"([^"]*)"', re.M)
+    pattern = re.compile(
+        r'^create "((?:type|research):[^"]+)"\s+"([0-9a-f]{6})"\s+"([^"]*)"', re.M
+    )
     wanted = pattern.findall(LABELS_SCRIPT.read_text())
     for repo in _discover(paths, skip or []):
         url = _git(repo, "remote", "get-url", "origin")
