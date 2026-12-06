@@ -51,6 +51,7 @@ ALWAYS = (
     ".github/pull_request_template.md",
     ".github/workflows/add-to-project.yml",
     ".github/scripts/add-to-project.sh",
+    ".github/scripts/stack-position.sh",
 )
 
 # Paths this script once managed and the template has since dropped. A

@@ -206,6 +206,18 @@ An issue's id comes from `gh api repos/{owner}/{repo}/issues/<N> --jq .id`. The 
 
 ---
 
+## CI on stacked pull requests
+
+Every pull request runs the fast gates (`lint.yml`, `typecheck.yml`), whatever its base. The test suite (`ci.yml`) and the docs build (`docs.yml`) run in full only at the two ends of a stack: the bottom, which targets `main`, and the top, which holds every change. A middle layer skips them; `.github/scripts/stack-position.sh` decides, and its notice says why.
+
+Open a stack's PRs top-down once every layer is built, so each lower PR already has a child when its first run decides. To run the full suite on a middle layer, for example to debug it:
+
+```bash
+gh workflow run ci.yml --ref <branch>
+```
+
+---
+
 ## Projects
 
 `.github/workflows/add-to-project.yml` adds every new issue to a GitHub Project and sets its `Initiative` and `Layer` fields. It stays off until the repository has:
