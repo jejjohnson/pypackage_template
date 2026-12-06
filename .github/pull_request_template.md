@@ -7,8 +7,8 @@
 Closes #
 
 ## Before and after
-<!-- A small table: behaviour, numbers with units, or where things live. Name the commits. -->
-| | Before (`<base>`) | After (`<head>`) |
+<!-- A small table: behaviour, numbers with units, or where things live. -->
+| | Before | After |
 | --- | --- | --- |
 | | | |
 
