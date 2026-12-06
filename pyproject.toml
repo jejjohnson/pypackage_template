@@ -276,6 +276,10 @@ sequence = ["docs", { cmd = "uv run python -m http.server 8000 --directory publi
 help = "Regenerate docs/api/capabilities.md (every public name, for reuse)"
 cmd = "uv run python scripts/capabilities.py"
 
+[tool.poe.tasks.review-guidelines]
+help = "Copy AGENTS.md's Review guidelines into Copilot's review instructions"
+cmd = "uv run python scripts/review_guidelines.py"
+
 # --- GitHub housekeeping ----------------------------------------------------
 
 [tool.poe.tasks.gh-labels]
