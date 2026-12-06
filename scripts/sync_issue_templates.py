@@ -56,6 +56,7 @@ ALWAYS = (
     ".github/workflows/add-to-project.yml",
     ".github/scripts/add-to-project.sh",
     ".github/scripts/stack-position.sh",
+    ".github/scripts/link-issues.sh",
 )
 
 # Not synced: scripts/review_guidelines.py imports cyclopts and loguru, which a
