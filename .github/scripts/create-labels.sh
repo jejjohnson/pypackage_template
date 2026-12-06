@@ -36,8 +36,7 @@ create() {
 }
 
 echo "Creating type:* labels..."
-create "type:epic-wave"   "5319e7" "Release-scoped mega-epic (L1)"
-create "type:epic-theme"  "8b5cf6" "Parallel-safe theme under a wave (L2)"
+create "type:epic"        "5319e7" "Issues that ship together; children are sub-issues"
 create "type:feature"     "a2eeef" "New feature or enhancement"
 create "type:bug"         "d73a4a" "Something isn't working"
 create "type:design"      "fbca04" "Design / ADR issue for a new API"

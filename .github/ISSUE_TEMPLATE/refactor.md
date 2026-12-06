@@ -6,22 +6,20 @@ labels: ["type:refactor"]
 ---
 
 ## Why
-<!-- What is duplicated, misplaced or in the way, in two or three sentences. Name the upstream symbol and the version it moves onto. -->
+<!-- What's duplicated or in the way, and what replaces it? -->
 
 ## What changes
-<!-- One bullet per name or file: what is removed, moved or renamed, and where it goes. -->
+<!-- Each name or file that moves, goes or is renamed. -->
 -
 
 ## What stays the same
-<!-- The results, public names and behaviour that must not change. For a removed name, say how its old import fails (an ImportError naming the new home). -->
+<!-- The results and public names that must not change. -->
 
 ## Acceptance
-<!-- The checks that prove it: the tests that pass, a grep that finds nothing, a result that is equal bit for bit. -->
+<!-- How you'll know it worked. -->
 - [ ]
 - [ ] `uv run poe check` is green
 
-## Relationships
-<!-- Apply the native sub-issue and blocked-by links too. Cross-repo references are owner/repo#N. -->
-- Parent: #
-- Blocked by: #
-- Related: #
+## Related
+<!-- Issues for context only, with a few words on why. Sub-issues and blockers are native links, not lists here. -->
+-
