@@ -206,6 +206,24 @@ An issue's id comes from `gh api repos/{owner}/{repo}/issues/<N> --jq .id`. The 
 
 ---
 
+## Projects
+
+`.github/workflows/add-to-project.yml` adds every new issue to a GitHub Project and sets its `Initiative` and `Layer` fields. It stays off until the repository has:
+
+- the variable `PROJECT_NUMBER` (and `PROJECT_OWNER` if the project belongs to someone else);
+- the variable `PROJECT_LAYER`, and `PROJECT_INITIATIVE` when the Initiative is not the repository name;
+- the secret `PROJECT_TOKEN`, a classic token with the `project` scope.
+
+A field option the project lacks is skipped with a warning, not an error; add it in the project's field settings. To set the variables and the secret on many repositories at once:
+
+```bash
+uv run poe gh-sync-templates project <folder> --number 13 --layer Core --token-file <file>
+```
+
+To add an existing issue by hand, run `.github/scripts/add-to-project.sh` with `OWNER`, `NUMBER`, `ISSUE_ID` and `FIELDS` set, as its header shows.
+
+---
+
 ## Pre-commit checklist
 
 Run these locally before opening a PR:
