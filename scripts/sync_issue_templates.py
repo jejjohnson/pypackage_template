@@ -46,6 +46,10 @@ TARGET_DIR = ".github/ISSUE_TEMPLATE"
 # Files kept in step only where a target already has them.
 UPDATE_IF_PRESENT = (".claude/skills/link-gh-issues/SKILL.md",)
 
+# Files a target gets only when it has none: a repository customises its issue
+# chooser (contact links, blank issues), so an existing copy is left alone.
+ADD_IF_MISSING = (f"{TARGET_DIR}/config.yml",)
+
 # Files every target gets, beside the issue templates.
 ALWAYS = (
     ".github/pull_request_template.md",
@@ -179,7 +183,7 @@ def _plan(repo: Path, source: dict[str, bytes]) -> Plan:
         if current is None:
             if path not in UPDATE_IF_PRESENT:
                 added.append(path)
-        elif current != content:
+        elif current != content and path not in ADD_IF_MISSING:
             changed.append(path)
     removed = [
         path
