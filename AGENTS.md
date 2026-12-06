@@ -150,7 +150,7 @@ Step-by-step recipes for the common jobs live as plain Markdown in `.claude/skil
 | Verify before a PR | `pre-pr-check` |
 | Review a change | `mypackage-review` (+ the read-only `.claude/agents/reuse-reviewer.md` and `correctness-reviewer.md`) |
 | Write a squash commit message | `squash-commit` |
-| Open or link GitHub issues | `create-gh-issue`, `link-gh-issues` (templates in `.github/ISSUE_TEMPLATE/`; `uv run poe gh-labels`, `gh-sub`, `gh-block`, `gh-show`) |
+| Link GitHub issues | `link-gh-issues` (templates in `.github/ISSUE_TEMPLATE/`; `uv run poe gh-labels`, `gh-sub`, `gh-block`, `gh-show`) |
 
 <!-- template-example: this paragraph only; the plugin describes the example package. -->
 
@@ -275,8 +275,8 @@ The maintainer's skills live in [jejagents](https://github.com/jejjohnson/jejage
 | Maths in docstrings, docs pages, issues or PRs | `eman-style-math` |
 | Pseudocode in a design page, issue or README | `code-sketch` |
 | Prose in the maintainer's voice (docs, README, release notes, PR descriptions) | `eman-prose-tech` |
-| Write up a research, feature, bug, design, epic or chore report | `report`, then file it here with `create-gh-issue` |
-| File or link issues in another of the maintainer's repos | `gh-issue` (in this repo, `create-gh-issue` and `link-gh-issues` follow it) |
+| Write up a research, feature, bug, design, epic or chore report | `report`, then file it with `gh-issue` |
+| File or link issues in another of the maintainer's repos | `gh-issue` (in this repo, `link-gh-issues` follows it) |
 | A derivation walkthrough for the docs | `derivation`, with `derivation-myst` for a page in `docs/` |
 | A learning explainer page | `explainer` |
 | General coding discipline | `karpathy-coding-principles` ("Coding principles" above) |

@@ -4,6 +4,9 @@
 # ///
 """Copy this template's issue templates into other repositories.
 
+It also keeps the ``link-gh-issues`` skill in step where a repository has it,
+and removes the retired ``create-gh-issue`` skill.
+
 The templates in ``.github/ISSUE_TEMPLATE`` are copied by hand into every
 repository made from this one, and the copies drift. This script brings them
 back in line without touching any working tree: ``commit`` builds a commit on
@@ -40,9 +43,19 @@ SOURCE_DIR = TEMPLATE_ROOT / ".github" / "ISSUE_TEMPLATE"
 LABELS_SCRIPT = TEMPLATE_ROOT / ".github" / "scripts" / "create-labels.sh"
 TARGET_DIR = ".github/ISSUE_TEMPLATE"
 
-# Templates this script once managed and the template has since dropped.
-# A target loses one only when the source no longer has it.
-RETIRED = ("epic-wave.md", "epic-theme.md", "research.md", "docs.md")
+# Files kept in step only where a target already has them.
+UPDATE_IF_PRESENT = (".claude/skills/link-gh-issues/SKILL.md",)
+
+# Paths this script once managed and the template has since dropped. A
+# directory is removed with everything under it. A target loses a path only
+# when the source no longer has it.
+RETIRED = (
+    *(
+        f"{TARGET_DIR}/{name}"
+        for name in ("epic-wave.md", "epic-theme.md", "research.md", "docs.md")
+    ),
+    ".claude/skills/create-gh-issue",
+)
 
 app = cyclopts.App(help="Sync .github/ISSUE_TEMPLATE from pypackage_template.")
 
@@ -54,9 +67,9 @@ class Plan:
     Attributes:
         repo: The repository's main checkout.
         base: The ref the commit goes on, e.g. ``origin/main``.
-        added: Template files the base does not have.
-        changed: Template files whose content differs from the source.
-        removed: Retired template files the base still has.
+        added: Repo-relative paths the base does not have.
+        changed: Paths whose content differs from the source.
+        removed: Retired paths the base still has, one per file.
         has_poe: Whether the repository's pyproject defines poe tasks.
     """
 
@@ -91,8 +104,16 @@ def _git(
 
 
 def _source_files() -> dict[str, bytes]:
-    """Map each source template's file name to its bytes."""
-    return {p.name: p.read_bytes() for p in sorted(SOURCE_DIR.iterdir()) if p.is_file()}
+    """Map each managed repo-relative path to the template's bytes."""
+    files = {
+        f"{TARGET_DIR}/{p.name}": p.read_bytes()
+        for p in sorted(SOURCE_DIR.iterdir())
+        if p.is_file()
+    }
+    files.update(
+        {path: (TEMPLATE_ROOT / path).read_bytes() for path in UPDATE_IF_PRESENT}
+    )
+    return files
 
 
 def _discover(paths: list[Path], skip: list[str]) -> list[Path]:
@@ -136,16 +157,20 @@ def _plan(repo: Path, source: dict[str, bytes]) -> Plan:
     """Compare the source templates with the repository's default branch."""
     base = _default_base(repo)
     added, changed = [], []
-    for name, content in source.items():
-        current = _blob(repo, base, f"{TARGET_DIR}/{name}")
+    for path, content in source.items():
+        current = _blob(repo, base, path)
         if current is None:
-            added.append(name)
+            if path not in UPDATE_IF_PRESENT:
+                added.append(path)
         elif current != content:
-            changed.append(name)
+            changed.append(path)
     removed = [
-        name
-        for name in RETIRED
-        if name not in source and _blob(repo, base, f"{TARGET_DIR}/{name}") is not None
+        path
+        for retired in RETIRED
+        if retired not in source
+        for path in _git(
+            repo, "ls-tree", "-r", "--name-only", base, "--", retired
+        ).split()
     ]
     pyproject = _blob(repo, base, "pyproject.toml") or b""
     return Plan(
@@ -169,7 +194,8 @@ def _report(plan: Plan) -> None:
         plan.base,
         list(plan.added) or "-",
         list(plan.changed) or "-",
-        list(plan.removed) or "-",
+        sorted({next(r for r in RETIRED if f.startswith(r)) for f in plan.removed})
+        or "-",
     )
     if not plan.has_poe:
         logger.warning(
@@ -209,7 +235,8 @@ def commit(
         skip: Repository folder names to leave out.
         branch: The local branch to create in each repository.
     """
-    if _git(TEMPLATE_ROOT, "status", "--porcelain", "--", str(SOURCE_DIR)):
+    managed = [str(SOURCE_DIR), *(str(TEMPLATE_ROOT / p) for p in UPDATE_IF_PRESENT)]
+    if _git(TEMPLATE_ROOT, "status", "--porcelain", "--", *managed):
         logger.error("Commit the issue templates first, so the sync names a commit")
         raise SystemExit(1)
     source = _source_files()
@@ -225,24 +252,18 @@ def commit(
         with tempfile.TemporaryDirectory() as tmp:
             env = {"GIT_INDEX_FILE": str(Path(tmp) / "index")}
             _git(repo, "read-tree", p.base, env=env)
-            for name in (*p.added, *p.changed):
-                blob = _git(repo, "hash-object", "-w", "--stdin", stdin=source[name])
+            for path in (*p.added, *p.changed):
+                blob = _git(repo, "hash-object", "-w", "--stdin", stdin=source[path])
                 _git(
                     repo,
                     "update-index",
                     "--add",
                     "--cacheinfo",
-                    f"100644,{blob},{TARGET_DIR}/{name}",
+                    f"100644,{blob},{path}",
                     env=env,
                 )
-            for name in p.removed:
-                _git(
-                    repo,
-                    "update-index",
-                    "--force-remove",
-                    f"{TARGET_DIR}/{name}",
-                    env=env,
-                )
+            for path in p.removed:
+                _git(repo, "update-index", "--force-remove", path, env=env)
             tree = _git(repo, "write-tree", env=env)
         message = (
             "docs(github): sync issue templates from pypackage_template\n\n"
