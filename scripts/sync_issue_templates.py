@@ -1,0 +1,323 @@
+# /// script
+# requires-python = ">=3.11"
+# dependencies = ["cyclopts>=3", "loguru>=0.7"]
+# ///
+"""Copy this template's issue templates into other repositories.
+
+The templates in ``.github/ISSUE_TEMPLATE`` are copied by hand into every
+repository made from this one, and the copies drift. This script brings them
+back in line without touching any working tree: ``commit`` builds a commit on
+top of each repository's ``origin/<default branch>`` with git plumbing and
+puts it on a new local branch, so a checkout that sits on a feature branch,
+or has uncommitted work, is safe. Nothing is pushed.
+
+Usage (from the template's root)::
+
+    uv run --script scripts/sync_issue_templates.py plan ~/code/repos
+    uv run --script scripts/sync_issue_templates.py commit ~/code/repos --skip gaussx
+    uv run --script scripts/sync_issue_templates.py labels ~/code/repos
+
+A path is either a repository or a folder whose children (or grandchildren)
+are repositories. Linked worktrees are skipped, since they share their main
+checkout's repository.
+"""
+
+from __future__ import annotations
+
+import os
+import re
+import subprocess
+import tempfile
+from dataclasses import dataclass
+from pathlib import Path
+
+import cyclopts
+from loguru import logger
+
+
+TEMPLATE_ROOT = Path(__file__).resolve().parents[1]
+SOURCE_DIR = TEMPLATE_ROOT / ".github" / "ISSUE_TEMPLATE"
+LABELS_SCRIPT = TEMPLATE_ROOT / ".github" / "scripts" / "create-labels.sh"
+TARGET_DIR = ".github/ISSUE_TEMPLATE"
+
+# Templates this script once managed and the template has since dropped.
+# A target loses one only when the source no longer has it.
+RETIRED = ("epic-wave.md", "epic-theme.md")
+
+app = cyclopts.App(help="Sync .github/ISSUE_TEMPLATE from pypackage_template.")
+
+
+@dataclass(frozen=True)
+class Plan:
+    """What one repository needs.
+
+    Attributes:
+        repo: The repository's main checkout.
+        base: The ref the commit goes on, e.g. ``origin/main``.
+        added: Template files the base does not have.
+        changed: Template files whose content differs from the source.
+        removed: Retired template files the base still has.
+        has_poe: Whether the repository's pyproject defines poe tasks.
+    """
+
+    repo: Path
+    base: str
+    added: tuple[str, ...]
+    changed: tuple[str, ...]
+    removed: tuple[str, ...]
+    has_poe: bool
+
+    @property
+    def empty(self) -> bool:
+        """True when the repository already matches the source."""
+        return not (self.added or self.changed or self.removed)
+
+
+def _git(
+    repo: Path,
+    *args: str,
+    env: dict[str, str] | None = None,
+    stdin: bytes | None = None,
+) -> str:
+    """Run git in ``repo`` and return its stripped stdout."""
+    result = subprocess.run(
+        ["git", "-C", str(repo), *args],
+        input=stdin,
+        capture_output=True,
+        check=True,
+        env={**os.environ, **(env or {})},
+    )
+    return result.stdout.decode().strip()
+
+
+def _source_files() -> dict[str, bytes]:
+    """Map each source template's file name to its bytes."""
+    return {p.name: p.read_bytes() for p in sorted(SOURCE_DIR.iterdir()) if p.is_file()}
+
+
+def _discover(paths: list[Path], skip: list[str]) -> list[Path]:
+    """Find the main checkouts under ``paths`` that carry issue templates."""
+    found: list[Path] = []
+    for path in paths:
+        candidates = [path, *path.glob("*"), *path.glob("*/*")]
+        for repo in candidates:
+            if not (repo / ".git").is_dir() or not (repo / TARGET_DIR).is_dir():
+                continue
+            if repo.resolve() == TEMPLATE_ROOT or repo.name in skip:
+                continue
+            found.append(repo.resolve())
+    return sorted(set(found))
+
+
+def _default_base(repo: Path) -> str:
+    """Fetch the remote default branch and return it as ``origin/<name>``."""
+    try:
+        head = _git(repo, "symbolic-ref", "--short", "refs/remotes/origin/HEAD")
+    except subprocess.CalledProcessError:
+        head = "origin/main"
+    _git(repo, "fetch", "--quiet", "origin", head.removeprefix("origin/"))
+    return head
+
+
+def _blob(repo: Path, ref: str, path: str) -> bytes | None:
+    """Return a file's bytes at ``ref``, or None when it is absent."""
+    try:
+        out = subprocess.run(
+            ["git", "-C", str(repo), "show", f"{ref}:{path}"],
+            capture_output=True,
+            check=True,
+        )
+    except subprocess.CalledProcessError:
+        return None
+    return out.stdout
+
+
+def _plan(repo: Path, source: dict[str, bytes]) -> Plan:
+    """Compare the source templates with the repository's default branch."""
+    base = _default_base(repo)
+    added, changed = [], []
+    for name, content in source.items():
+        current = _blob(repo, base, f"{TARGET_DIR}/{name}")
+        if current is None:
+            added.append(name)
+        elif current != content:
+            changed.append(name)
+    removed = [
+        name
+        for name in RETIRED
+        if name not in source and _blob(repo, base, f"{TARGET_DIR}/{name}") is not None
+    ]
+    pyproject = _blob(repo, base, "pyproject.toml") or b""
+    return Plan(
+        repo,
+        base,
+        tuple(added),
+        tuple(changed),
+        tuple(removed),
+        b"[tool.poe" in pyproject,
+    )
+
+
+def _report(plan: Plan) -> None:
+    """Log one repository's plan."""
+    if plan.empty:
+        logger.info("{}: up to date with {}", plan.repo.name, plan.base)
+        return
+    logger.info(
+        "{} ({}): add {} · change {} · remove {}",
+        plan.repo.name,
+        plan.base,
+        list(plan.added) or "-",
+        list(plan.changed) or "-",
+        list(plan.removed) or "-",
+    )
+    if not plan.has_poe:
+        logger.warning(
+            "{}: no poe tasks, so `uv run poe check` in the templates will not run",
+            plan.repo.name,
+        )
+
+
+@app.command
+def plan(paths: list[Path], *, skip: list[str] | None = None) -> None:
+    """Show what each repository would gain, change and lose.
+
+    Args:
+        paths: Repositories, or folders that hold them.
+        skip: Repository folder names to leave out.
+    """
+    source = _source_files()
+    for repo in _discover(paths, skip or []):
+        _report(_plan(repo, source))
+
+
+@app.command
+def commit(
+    paths: list[Path],
+    *,
+    skip: list[str] | None = None,
+    branch: str = "docs/issue-templates",
+) -> None:
+    """Commit the source templates onto a new branch in each repository.
+
+    The commit's parent is ``origin/<default>``; the working tree, the index
+    and the checked-out branch are untouched. A repository that already has
+    ``branch`` is skipped.
+
+    Args:
+        paths: Repositories, or folders that hold them.
+        skip: Repository folder names to leave out.
+        branch: The local branch to create in each repository.
+    """
+    if _git(TEMPLATE_ROOT, "status", "--porcelain", "--", str(SOURCE_DIR)):
+        logger.error("Commit the issue templates first, so the sync names a commit")
+        raise SystemExit(1)
+    source = _source_files()
+    template_sha = _git(TEMPLATE_ROOT, "rev-parse", "--short", "HEAD")
+    for repo in _discover(paths, skip or []):
+        p = _plan(repo, source)
+        _report(p)
+        if p.empty:
+            continue
+        if _git(repo, "branch", "--list", branch):
+            logger.warning("{}: branch {} exists, skipped", repo.name, branch)
+            continue
+        with tempfile.TemporaryDirectory() as tmp:
+            env = {"GIT_INDEX_FILE": str(Path(tmp) / "index")}
+            _git(repo, "read-tree", p.base, env=env)
+            for name in (*p.added, *p.changed):
+                blob = _git(repo, "hash-object", "-w", "--stdin", stdin=source[name])
+                _git(
+                    repo,
+                    "update-index",
+                    "--add",
+                    "--cacheinfo",
+                    f"100644,{blob},{TARGET_DIR}/{name}",
+                    env=env,
+                )
+            for name in p.removed:
+                _git(
+                    repo,
+                    "update-index",
+                    "--force-remove",
+                    f"{TARGET_DIR}/{name}",
+                    env=env,
+                )
+            tree = _git(repo, "write-tree", env=env)
+        message = (
+            "docs(github): sync issue templates from pypackage_template\n\n"
+            f"Copied from jejjohnson/pypackage_template@{template_sha}.\n"
+        )
+        sha = _git(repo, "commit-tree", tree, "-p", p.base, "-m", message)
+        _git(repo, "branch", branch, sha)
+        logger.success("{}: {} at {}", repo.name, branch, sha[:7])
+
+
+@app.command
+def labels(
+    paths: list[Path], *, skip: list[str] | None = None, dry_run: bool = False
+) -> None:
+    """Create the ``type:*`` labels a repository lacks on GitHub.
+
+    Existing labels are left as they are. The names, colours and descriptions
+    come from ``.github/scripts/create-labels.sh``.
+
+    Args:
+        paths: Repositories, or folders that hold them.
+        skip: Repository folder names to leave out.
+        dry_run: Log the labels that would be created, and create none.
+    """
+    pattern = re.compile(r'^create "(type:[^"]+)"\s+"([0-9a-f]{6})"\s+"([^"]*)"', re.M)
+    wanted = pattern.findall(LABELS_SCRIPT.read_text())
+    for repo in _discover(paths, skip or []):
+        url = _git(repo, "remote", "get-url", "origin")
+        slug = re.sub(r"^.*github\.com[:/]|\.git$", "", url)
+        have = set(
+            subprocess.run(
+                [
+                    "gh",
+                    "label",
+                    "list",
+                    "-R",
+                    slug,
+                    "--limit",
+                    "200",
+                    "--json",
+                    "name",
+                    "--jq",
+                    ".[].name",
+                ],
+                capture_output=True,
+                check=True,
+                text=True,
+            ).stdout.split()
+        )
+        missing = [w for w in wanted if w[0] not in have]
+        if not missing:
+            logger.info("{}: every type label exists", slug)
+            continue
+        for name, colour, description in missing:
+            if dry_run:
+                logger.info("{}: would create {}", slug, name)
+                continue
+            subprocess.run(
+                [
+                    "gh",
+                    "label",
+                    "create",
+                    name,
+                    "-R",
+                    slug,
+                    "--color",
+                    colour,
+                    "--description",
+                    description,
+                ],
+                check=True,
+                capture_output=True,
+            )
+            logger.success("{}: created {}", slug, name)
+
+
+if __name__ == "__main__":
+    app()

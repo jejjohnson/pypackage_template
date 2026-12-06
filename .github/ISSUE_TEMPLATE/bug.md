@@ -1,60 +1,54 @@
 ---
-name: Bug report
-about: Something isn't working correctly.
-title: "bug: <short description>"
+name: Bug
+about: A wrong result, a crash, a failure under jit / grad / vmap, or a dtype or speed regression.
+title: "fix(<scope>): <what goes wrong>"
 labels: ["type:bug"]
 ---
 
 ## Problem
-<!-- What's broken? One or two sentences. -->
+<!-- What is broken, in one or two sentences, with the size of the error. -->
 
 ## Reproduction
+<!-- The smallest self-contained code that shows it: tiny arrays, fixed seeds, no files or network. Print our value beside the reference, so the wrong number is visible. -->
 ```python
-# Minimal reproducing example.
+# verified: <environment>, <x64 on | off>, <device>, <date> (<package> <commit>)    or: # not run
+# fails: eager | jit | grad | vmap
+
 ```
 
 ## Expected Behavior
-<!-- What should happen. -->
+<!-- The right answer and where it comes from: a closed form, a dense reference, another library, or the documented behaviour. -->
 
 ## Actual Behavior
-<!-- What happens instead. Include traceback if relevant. -->
+<!-- The output of the reproduction, or the traceback trimmed to the relevant frames. -->
+```text
+
+```
+
+## Suspected Cause
+<!-- The file and line at a commit, as a `# today (<package>)` snippet and a `# proposed` one. Mark it (unverified) until a fix confirms it, and say which callers were checked. Delete if unknown. -->
+
+## Change
+<!-- One bullet per file: what changes in it. -->
+- `<path>`:
+
+## Numbers and API
+<!-- Whether results change, and by how much; whether any public name or signature changes. -->
+- Numbers:
+- Public API:
 
 ## Environment
-- Package version:
-- Python:
-- Platform:
-- Key dependency versions:
-
-## References & Existing Code
-- Related code: `<path>`
-- Related issue / PR: #
-
-## Implementation Steps (fix)
-- [ ] Reproduce locally
-- [ ] Root-cause analysis
-- [ ] Fix at `<path>`
-- [ ] Add regression test
+- <package>: <version or commit>
+- jax / jaxlib:
+- Python, platform, device, x64:
 
 ## Definition of Done
-- [ ] Regression test captures the bug
-- [ ] Fix lands; regression test green
-- [ ] `uv run poe test && uv run poe lint && uv run poe typecheck` green
-
-## Testing
-- [ ] Regression test at `tests/<path>::<name>` — asserts <what>
-
-## Documentation
-<!-- If user-facing behaviour changed, update relevant pages. -->
-- [ ] N/A, or: update `<path>`
+- [ ] A regression test reproduces the bug, and fails on `<commit>`
+- [ ] The fix lands, and the test is green
+- [ ] `uv run poe check` is green
 
 ## Relationships
-<!--
-Apply the native GitHub links after the issue is opened:
-  Parent:      uv run poe gh-sub <parent#> <this#>
-  Blocked by:  uv run poe gh-block <this#> <other#>
-  Blocks:      uv run poe gh-block <other#> <this#>
-Helper: `.github/scripts/link-issues.sh` or the `link-gh-issues` skill.
--->
-- Parent (theme epic, if any): #
+<!-- Apply the native sub-issue and blocked-by links too. Cross-repo references are owner/repo#N. -->
+- Parent: #
 - Blocked by: #
-- Blocks: #
+- Related: #

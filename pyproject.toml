@@ -298,6 +298,10 @@ args = [
     { name = "blocked_by", positional = true, required = true, help = "The blocking issue" },
 ]
 
+[tool.poe.tasks.gh-sync-templates]
+help = "Sync issue templates into other repos (e.g. poe gh-sync-templates plan ~/code)"
+cmd = "uv run --script scripts/sync_issue_templates.py"
+
 [tool.poe.tasks.gh-show]
 help = "Show parent / sub-issues / blocking / blocked-by for ISSUE"
 cmd = "bash .github/scripts/link-issues.sh show ${issue}"
