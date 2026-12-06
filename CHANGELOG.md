@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.2.0](https://github.com/jejjohnson/pypackage_template/compare/v0.1.7...v0.2.0) (2026-12-06)
+
+
+### ⚠ BREAKING CHANGES
+
+* the Makefile is gone; use `uv run poe <task>`.
+
+### Bug Fixes
+
+* **sync:** stop copying review_guidelines.py, carry link-issues.sh, and call it from the linking skill ([#140](https://github.com/jejjohnson/pypackage_template/issues/140)) ([226322e](https://github.com/jejjohnson/pypackage_template/commit/226322ea48652ed3467ab05a192f01ea7b07d568))
+
+
+### Build System
+
+* replace the Makefile with poe tasks in pyproject.toml ([925c32a](https://github.com/jejjohnson/pypackage_template/commit/925c32a6b38a767dce392ed9d1a6405e052dee06))
+
 ## [0.1.7](https://github.com/jejjohnson/pypackage_template/compare/v0.1.6...v0.1.7) (2026-10-22)
 
 
