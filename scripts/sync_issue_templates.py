@@ -48,6 +48,7 @@ UPDATE_IF_PRESENT = (".claude/skills/link-gh-issues/SKILL.md",)
 
 # Files every target gets, beside the issue templates.
 ALWAYS = (
+    ".github/pull_request_template.md",
     ".github/workflows/add-to-project.yml",
     ".github/scripts/add-to-project.sh",
 )
