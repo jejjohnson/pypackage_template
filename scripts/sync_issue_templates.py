@@ -56,6 +56,7 @@ ALWAYS = (
     ".github/workflows/add-to-project.yml",
     ".github/scripts/add-to-project.sh",
     ".github/scripts/stack-position.sh",
+    "scripts/review_guidelines.py",
 )
 
 # Paths this script once managed and the template has since dropped. A
