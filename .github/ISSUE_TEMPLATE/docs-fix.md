@@ -1,8 +1,8 @@
 ---
-name: Docs
-about: A docs page, section or notebook that is missing, wrong or unclear.
+name: Docs — fix
+about: An existing docs page, section or notebook that is wrong, out of date or unclear.
 title: "docs(<scope>): <what the reader gets>"
-labels: ["type:docs"]
+labels: ["type:docs", "docs:fix"]
 ---
 
 ## Problem

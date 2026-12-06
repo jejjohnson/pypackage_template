@@ -42,7 +42,7 @@ TARGET_DIR = ".github/ISSUE_TEMPLATE"
 
 # Templates this script once managed and the template has since dropped.
 # A target loses one only when the source no longer has it.
-RETIRED = ("epic-wave.md", "epic-theme.md", "research.md")
+RETIRED = ("epic-wave.md", "epic-theme.md", "research.md", "docs.md")
 
 app = cyclopts.App(help="Sync .github/ISSUE_TEMPLATE from pypackage_template.")
 
@@ -268,7 +268,7 @@ def labels(
         dry_run: Log the labels that would be created, and create none.
     """
     pattern = re.compile(
-        r'^create "((?:type|research):[^"]+)"\s+"([0-9a-f]{6})"\s+"([^"]*)"', re.M
+        r'^create "((?:type|research|docs):[^"]+)"\s+"([0-9a-f]{6})"\s+"([^"]*)"', re.M
     )
     wanted = pattern.findall(LABELS_SCRIPT.read_text())
     for repo in _discover(paths, skip or []):
