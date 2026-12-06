@@ -281,6 +281,28 @@ The maintainer's skills live in [jejagents](https://github.com/jejjohnson/jejage
 | A learning explainer page | `explainer` |
 | General coding discipline | `karpathy-coding-principles` ("Coding principles" above) |
 
+## Review guidelines
+
+Every reviewer reads this section: the geostack plugin's `review` skill and its seven reviewers, this repository's own reviewers in `.claude/agents/`, and Codex. It holds only what is true of this repository; the stack-wide checklists live in the plugin. When a review misses something that a later review or a person catches, add it here with the PR linked.
+
+<!-- template-example: one bullet under each heading shows the form; replace them with this repository's own. -->
+
+### Commands a reviewer may run
+
+- `uv run poe check` runs lint, format, types and the fast tests; a single file runs with `uv run pytest tests/test_<module>.py -o addopts=`.
+
+### Conventions no linter sees
+
+- Smoothers never mutate their input and return a new list (`SMOOTHERS` in `tests/test_smoothing.py`).
+
+### Known traps
+
+- A fitted transform used before `fit` must raise `NotFittedError`, never return its input unchanged.
+
+### Do not flag
+
+- Removing or renaming a public name without a deprecation window: the stack takes breaking changes with `!` and a `BREAKING CHANGE:` footer instead.
+
 ## Git, commits and pull requests
 
 - **Never** push to or merge into `main` unless explicitly told to ("push to main", "merge to main"). Work on a feature branch and commit locally; never run `git push` unless asked. "Merge the branch" means push the feature branch, not merge into `main`. Confirm before any action that affects a shared branch.
