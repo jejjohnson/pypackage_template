@@ -432,25 +432,20 @@ File path patterns are mapped to labels from the standard taxonomy (`area:*`, `l
 
 **Files:** `.github/ISSUE_TEMPLATE/*.md`, `.github/scripts/create-labels.sh`, `docs/contributing.md`, `CONTRIBUTING.md`
 
-Six opinionated issue templates (plus a `config.yml`) enforce a two-layer epic model (**Wave → Theme → Issue**) and a consistent body format: Problem / User Story / Motivation / Proposed API / References / Implementation Steps / Definition of Done / Testing / Documentation / Relationships.
+Ten issue templates (plus a `config.yml`), each a short list of sections with a one-line hint. Every template ends with `## Related`; parents, children and blockers are native GitHub links, not lists in the body.
 
 | Template | Purpose |
 |---|---|
-| `Epic — Wave (L1)` | Release-scoped mega-epic; owns a milestone |
-| `Epic — Theme (L2)` | Parallel-safe group of issues under a wave |
-| `Feature / Enhancement` | One substantial deliverable |
-| `Design / ADR` | Resolves a design question for a new API |
-| `Bug report` | Something isn't working |
-| `Research / Comparative Analysis` | Investigate prior art and produce a prioritized roadmap of follow-up issues |
+| `Bug` | A wrong result, a crash, or a dtype or speed regression |
+| `Feature` | One deliverable, such as a function, operator or module |
+| `Design` | Settle one open question; decision first, then evidence and gates |
+| `Refactor` | Change how the code is built without changing what it computes |
+| `Chore` | Maintenance with no new behaviour |
+| `Docs — fix` / `Docs — tutorial` | Fix an existing page, or plan a new tutorial |
+| `Research — survey` / `Research — experiment` | Map prior art onto this project, or settle a question by experiment |
+| `Epic` | Issues that ship together, as native sub-issues |
 
-The `Feature` and `Design` templates include two **optional** sections:
-
-- **Design Snapshot** — paste API sketches or excerpts from private / external design docs so the issue is self-contained.
-- **Mathematical Notes** — equations, sign conventions, numerical considerations.
-
-Both exist so that an implementer (human or AI agent) can work on an issue without opening other repos or chats.
-
-A companion label taxonomy (`type:*`, `area:*`, `layer:*`, `wave:*`, `priority:*`) is created by running:
+A companion label taxonomy (`type:*`, with `docs:*` and `research:*` kinds, `area:*`, `layer:*`, `wave:*`, `priority:*`) is created by running:
 
 ```bash
 uv run poe gh-labels       # idempotent; edit .github/scripts/create-labels.sh to customise
@@ -458,7 +453,7 @@ uv run poe gh-labels       # idempotent; edit .github/scripts/create-labels.sh t
 
 For planning a whole wave of issues at once, copy [`docs/templates/wave-backlog.md`](docs/templates/wave-backlog.md) into your project's `.plans/` directory and draft the wave as one reviewable file before opening GitHub issues. See [`docs/contributing.md`](docs/contributing.md) → "Drafting a wave backlog" for the workflow.
 
-Once issues are open, apply GitHub's **native sub-issue and blocked-by links** on top of the prose `## Relationships` block. A helper script and three poe tasks wrap the REST endpoints:
+Once issues are open, apply GitHub's **native sub-issue and blocked-by links**. A helper script and three poe tasks wrap the REST endpoints:
 
 ```bash
 uv run poe gh-sub   7 42 43 44   # link sub-issues
@@ -466,14 +461,13 @@ uv run poe gh-block 44 43          # mark dependency
 uv run poe gh-show  44                         # inspect parent / sub-issues / blocking / blocked-by
 ```
 
-Two Claude Code skills guide these workflows end-to-end:
+The [`link-gh-issues`](.claude/skills/link-gh-issues/SKILL.md) skill applies those links in bulk from a drafted backlog. Writing and filing issues is left to the maintainer's personal `report` and `gh-issue` skills, which follow these templates.
 
-- [`create-gh-issue`](.claude/skills/create-gh-issue/SKILL.md) — picks the right template, drafts the body with required sections, applies labels + milestone, opens via `gh issue create`, and chains to the linking skill for relationships. Handles single issues and bulk publishing of a `.plans/<wave>-backlog.md` file.
-- [`link-gh-issues`](.claude/skills/link-gh-issues/SKILL.md) — bulk-apply sub-issue and blocked-by links from a drafted backlog or theme epic's Issues checklist.
+To copy the templates into other repositories made from this one, `uv run poe gh-sync-templates plan <folder>` shows what each would change, and `commit` puts the change on a new local branch in each, built on its default branch, without touching working trees.
 
 See [`docs/contributing.md`](docs/contributing.md) (or [`CONTRIBUTING.md`](CONTRIBUTING.md) at the repo root) for the full taxonomy, epic model, and conventions.
 
-> **What:** Six issue templates + a 24-label taxonomy + a `Wave → Theme → Issue` hierarchy + a wave-backlog drafting template under `docs/templates/` + `create-gh-issue` and `link-gh-issues` skills with helper scripts for filing issues and applying native sub-issue / blocked-by links, all documented in `docs/contributing.md`.
+> **What:** Ten issue templates, a label taxonomy, epics as native sub-issue trees, a wave-backlog drafting template under `docs/templates/`, a `link-gh-issues` skill with helper scripts for native sub-issue / blocked-by links, and a sync script for other repos, all documented in `docs/contributing.md`.
 
 > **Why an epic model?** Consistent issue structure lets humans and AI agents collaborate on planning without renegotiating conventions each time. Templates encode the conventions; `uv run poe gh-labels` bootstraps the labels; `uv run poe gh-sub` / `uv run poe gh-block` wire the native hierarchy.
 

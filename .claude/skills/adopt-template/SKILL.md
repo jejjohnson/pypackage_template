@@ -93,7 +93,7 @@ The unmarked rules (git and PR rules, the review-thread commands, test tiers, th
 
 ## 7. Labels, releases, URLs
 
-- `.github/scripts/create-labels.sh`: your `area:*` / `layer:*` / `wave:*` labels, then `uv run poe gh-labels`; the label table in `.claude/skills/create-gh-issue/SKILL.md` and `docs/contributing.md`.
+- `.github/scripts/create-labels.sh`: your `area:*` / `layer:*` / `wave:*` labels, then `uv run poe gh-labels`; the label table in `docs/contributing.md`.
 - `release-please-config.json`: `package-name` (renamed in step 3) and `extra-files`.
 - Docs URLs: `site.nav` in `docs/myst.yml` (absolute, your Pages URL), `repo_url` / `repo_name` in `mkdocs.yml`, the `homepage` and `repository` in `plugins/<pkg>/.claude-plugin/plugin.json` and the owner in `.claude-plugin/marketplace.json`; enable GitHub Pages (Actions) and, for coverage, `CODECOV_TOKEN`.
 - `.github/ISSUE_TEMPLATE/config.yml`: your Discussions URL, if any.
