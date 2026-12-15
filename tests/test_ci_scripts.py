@@ -372,3 +372,19 @@ def test_import(): pass
         "tests/test_a.py::test_second",
         "tests/test_b.py::test_import",
     ]
+
+
+INIT = '"""Things."""\n\n__version__ = "0.1.0"{mark}\n\nSIZE = 3\n'
+
+
+@pytest.mark.parametrize("mark", ["", "  # x-release-please-version"])
+def test_a_release_that_writes_the_version_is_docs(
+    ci_paths: ModuleType, mark: str
+) -> None:
+    before = INIT.format(mark=mark)
+    path = "packages/thing/src/thing/__init__.py"
+    released = before.replace("0.1.0", "0.2.0")
+    assert ci_paths.classify_change(path, {}, before, released) == "docs"
+    changed = released.replace("SIZE = 3", "SIZE = 4")
+    assert ci_paths.classify_change(path, {}, before, changed) == "source"
+    assert ci_paths.classify_change(path, {}, None, released) == "source"
