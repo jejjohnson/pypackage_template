@@ -119,6 +119,19 @@ def test_the_content_of_pyproject_decides(
     assert ci_paths.classify_change("pyproject.toml", {}, PROJECT, after) == expected
 
 
+@pytest.mark.parametrize(
+    "table",
+    [{"sync": ["--all-groups"]}, {"lanes": [{"sync": ["--group", "docs"]}]}],
+    ids=["all", "lane"],
+)
+def test_a_group_that_a_lane_installs_counts(ci_paths: ModuleType, table: dict) -> None:
+    after = PROJECT.replace('"mkdocs>=1"', '"mkdocs>=2"')
+    change = ("pyproject.toml", table, PROJECT, after)
+    assert ci_paths.classify_change(*change) == "everything"
+    lock = _lock(mkdocs="2")
+    assert ci_paths.classify_change("uv.lock", table, _lock(), lock) == "everything"
+
+
 def _lock(**versions: str) -> str:
     """A lock of ``pkg``, which needs numpy, pytest to test and mkdocs for its docs."""
     text = """
