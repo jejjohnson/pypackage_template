@@ -65,11 +65,127 @@ def workspace(tmp_path: Path) -> Path:
         (".github/scripts/ci_paths.py", "everything"),
         ("uv.lock", "everything"),
         ("pixi.toml", "everything"),
+        ("scripts/build_docs.py", "docs"),
+        ("tests/fast/test_build_docs.py", "docs"),
+        ("scripts/simulate.py", "source"),
         ("a-new-kind-of-file", "everything"),
     ],
 )
 def test_change_class(ci_paths: ModuleType, path: str, expected: str) -> None:
     assert ci_paths.classify(path) == expected
+
+
+PROJECT = """
+[project]
+name = "pkg"
+version = "1.0"
+dependencies = ["numpy>=2"]
+[dependency-groups]
+dev = ["pytest>=9", "ruff>=0.15"]
+docs = ["mkdocs>=1"]
+[tool.ruff]
+line-length = 88
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+"""
+
+
+@pytest.mark.parametrize(
+    ("old", "new", "expected"),
+    [
+        ('"mkdocs>=1"', '"zensical>=0.0.74"', "docs"),
+        ('version = "1.0"', 'version = "1.1"', "docs"),
+        ("line-length = 88", "line-length = 100", "docs"),
+        ('"ruff>=0.15"', '"poethepoet>=0.49"', "docs"),
+        ("[tool.ruff]", '[tool.poe.tasks]\ntest = "pytest"\n[tool.ruff]', "docs"),
+        ('"numpy>=2"', '"numpy>=2.1"', "everything"),
+        ('"pytest>=9"', '"pytest>=9", "pytest-xdist"', "everything"),
+        ('["tests"]', '["tests", "src"]', "everything"),
+        ('dev = ["pytest>=9", ', 'test = ["pytest>=9"]\ndev = [', "everything"),
+        (
+            "[dependency-groups]",
+            '[project.optional-dependencies]\ndocs = ["x"]\n[dependency-groups]',
+            "everything",
+        ),
+        ('docs = ["mkdocs>=1"]', 'docs = [{ include-group = "dev" }]', "docs"),
+        ('"ruff>=0.15"]', '{ include-group = "docs" }]', "everything"),
+    ],
+)
+def test_the_content_of_pyproject_decides(
+    ci_paths: ModuleType, old: str, new: str, expected: str
+) -> None:
+    after = PROJECT.replace(old, new)
+    assert after != PROJECT
+    assert ci_paths.classify_change("pyproject.toml", {}, PROJECT, after) == expected
+
+
+@pytest.mark.parametrize(
+    "table",
+    [{"sync": ["--all-groups"]}, {"lanes": [{"sync": ["--group", "docs"]}]}],
+    ids=["all", "lane"],
+)
+def test_a_group_that_a_lane_installs_counts(ci_paths: ModuleType, table: dict) -> None:
+    after = PROJECT.replace('"mkdocs>=1"', '"mkdocs>=2"')
+    change = ("pyproject.toml", table, PROJECT, after)
+    assert ci_paths.classify_change(*change) == "everything"
+    lock = _lock(mkdocs="2")
+    assert ci_paths.classify_change("uv.lock", table, _lock(), lock) == "everything"
+
+
+def _lock(**versions: str) -> str:
+    """A lock of ``pkg``, which needs numpy, pytest to test and mkdocs for its docs."""
+    text = """
+[[package]]
+name = "pkg"
+source = { editable = "." }
+dependencies = [{ name = "numpy" }]
+[package.dev-dependencies]
+dev = [{ name = "pytest" }, { name = "ruff" }]
+docs = [{ name = "mkdocs" }]
+"""
+    needs = {"pytest": "pluggy", "mkdocs": "jinja2"}
+    for name in ("numpy", "pytest", "pluggy", "ruff", "mkdocs", "jinja2"):
+        text += f'[[package]]\nname = "{name}"\nversion = "{versions.get(name, "1")}"\n'
+        if name in needs:
+            text += f'dependencies = [{{ name = "{needs[name]}" }}]\n'
+    return text
+
+
+@pytest.mark.parametrize(
+    ("package", "expected"),
+    [
+        ("mkdocs", "docs"),
+        ("jinja2", "docs"),
+        ("ruff", "docs"),
+        ("numpy", "everything"),
+        ("pluggy", "everything"),
+    ],
+)
+def test_a_lock_counts_for_what_the_tests_install(
+    ci_paths: ModuleType, package: str, expected: str
+) -> None:
+    after = _lock(**{package: "2"})
+    assert ci_paths.classify_change("uv.lock", {}, _lock(), after) == expected
+
+
+@pytest.mark.parametrize(
+    ("before", "after"),
+    [
+        ('[{ name = "numpy" }]', '[{ name = "numpy", marker = "os_name == \'nt\'" }]'),
+        ('dev = [{ name = "pytest" }', 'test = [{ name = "pytest" }'),
+    ],
+    ids=["marker", "group"],
+)
+def test_a_lock_counts_how_a_package_is_needed(
+    ci_paths: ModuleType, before: str, after: str
+) -> None:
+    changed = _lock().replace(before, after)
+    assert changed != _lock()
+    assert ci_paths.classify_change("uv.lock", {}, _lock(), changed) == "everything"
+
+
+def test_a_new_lock_runs_everything(ci_paths: ModuleType) -> None:
+    assert ci_paths.classify_change("uv.lock", {}, None, _lock()) == "everything"
 
 
 def test_a_repository_can_declare_a_path(ci_paths: ModuleType) -> None:

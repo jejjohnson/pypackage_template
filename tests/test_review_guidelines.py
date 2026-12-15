@@ -13,6 +13,9 @@ from pathlib import Path
 import pytest
 
 
+pytestmark = pytest.mark.docs
+
+
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = ROOT / "scripts" / "review_guidelines.py"
 if not SCRIPT.is_file() or not (ROOT / "AGENTS.md").is_file():
@@ -27,7 +30,6 @@ _spec.loader.exec_module(review_guidelines)
 AGENTS = "# AGENTS.md\n\n## Review guidelines\n\n- one rule\n\n## Next\n\nother\n"
 
 
-@pytest.mark.docs
 def test_copy_is_current() -> None:
     assert review_guidelines.main(check=True) == 0, (
         ".github/instructions/code-review.instructions.md is stale: run "
