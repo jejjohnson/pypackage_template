@@ -7,6 +7,9 @@ from __future__ import annotations
 
 import importlib
 import json
+import os
+import subprocess
+import sys
 from pathlib import Path
 from types import ModuleType
 
@@ -115,12 +118,22 @@ OPEN = {"number": 7, "title": TITLE, "body": f"- Commit: {'a' * 40}"}
         ({"ok": False, "failed": ["tests/test_a.py::test_b"]}, [], True, ["create"]),
         (None, [], True, ["create"]),
         ({"ok": False, "failed": []}, [OPEN], True, ["comment", "edit"]),
+        ({"ok": False, "failed": []}, [OPEN], False, ["comment"]),
         ({"ok": True, "failed": []}, [OPEN], True, ["close"]),
         ({"ok": True, "failed": []}, [OPEN], False, []),
         ({"ok": True, "failed": []}, [], True, []),
         ({"ok": True, "failed": []}, [OPEN | {"title": "another tier"}], True, []),
     ],
-    ids=["new", "no-result", "again", "fixed", "late-pass", "green", "other-tier"],
+    ids=[
+        "new",
+        "no-result",
+        "again",
+        "late-failure",
+        "fixed",
+        "late-pass",
+        "green",
+        "other-tier",
+    ],
 )
 def test_failure_issue(
     ci: ModuleType,
@@ -152,3 +165,63 @@ def test_failure_issue(
     monkeypatch.setenv("GITHUB_SHA", "b" * 40)
     ci.issue(json.dumps([JOB]))
     assert calls == expected
+
+
+# --- The check on what a unit test reads (R2), in a small repository ----------
+
+
+def test_a_docs_read_is_found_wherever_it_happens(tmp_path: Path) -> None:
+    """In the test, in a shared fixture after its first use, and at import."""
+    scripts = tmp_path / ".github" / "scripts"
+    scripts.mkdir(parents=True)
+    for name in ("ci_paths.py", "ci_tiers.py"):
+        (scripts / name).write_text((SCRIPTS / name).read_text())
+    (tmp_path / "pyproject.toml").write_text("")
+    (tmp_path / "README.md").write_text("text")
+    tests = tmp_path / "tests"
+    tests.mkdir()
+    (tests / "test_a.py").write_text(
+        """
+from pathlib import Path
+import pytest
+README = Path(__file__).parents[1] / "README.md"
+
+@pytest.fixture(scope="module")
+def shared():
+    return README.read_text()
+
+def test_clean(): pass
+def test_direct(): README.read_text()
+def test_first(shared): pass
+def test_second(shared): pass
+"""
+    )
+    (tests / "test_b.py").write_text(
+        """
+from pathlib import Path
+TEXT = (Path(__file__).parents[1] / "README.md").read_text()
+
+def test_import(): pass
+"""
+    )
+    report = tmp_path / "report.json"
+    environment = {
+        **os.environ,
+        "PYTHONPATH": str(scripts),
+        "CI_TIER": "unit",
+        "CI_INPUTS": "1",
+        "CI_REPORT": str(report),
+    }
+    command = [sys.executable, "-m", "pytest", "-q", "-p", "ci_tiers", "-p"]
+    subprocess.run(
+        [*command, "no:cacheprovider", "tests"],
+        cwd=tmp_path,
+        env=environment,
+        capture_output=True,
+    )
+    assert sorted(json.loads(report.read_text())["wrong_tier"]) == [
+        "tests/test_a.py::test_direct",
+        "tests/test_a.py::test_first",
+        "tests/test_a.py::test_second",
+        "tests/test_b.py::test_import",
+    ]
