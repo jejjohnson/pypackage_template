@@ -101,6 +101,14 @@ testpaths = ["tests"]
         ('"numpy>=2"', '"numpy>=2.1"', "everything"),
         ('"pytest>=9"', '"pytest>=9", "pytest-xdist"', "everything"),
         ('["tests"]', '["tests", "src"]', "everything"),
+        ('dev = ["pytest>=9", ', 'test = ["pytest>=9"]\ndev = [', "everything"),
+        (
+            "[dependency-groups]",
+            '[project.optional-dependencies]\ndocs = ["x"]\n[dependency-groups]',
+            "everything",
+        ),
+        ('docs = ["mkdocs>=1"]', 'docs = [{ include-group = "dev" }]', "docs"),
+        ('"ruff>=0.15"]', '{ include-group = "docs" }]', "everything"),
     ],
 )
 def test_the_content_of_pyproject_decides(
@@ -145,6 +153,22 @@ def test_a_lock_counts_for_what_the_tests_install(
 ) -> None:
     after = _lock(**{package: "2"})
     assert ci_paths.classify_change("uv.lock", {}, _lock(), after) == expected
+
+
+@pytest.mark.parametrize(
+    ("before", "after"),
+    [
+        ('[{ name = "numpy" }]', '[{ name = "numpy", marker = "os_name == \'nt\'" }]'),
+        ('dev = [{ name = "pytest" }', 'test = [{ name = "pytest" }'),
+    ],
+    ids=["marker", "group"],
+)
+def test_a_lock_counts_how_a_package_is_needed(
+    ci_paths: ModuleType, before: str, after: str
+) -> None:
+    changed = _lock().replace(before, after)
+    assert changed != _lock()
+    assert ci_paths.classify_change("uv.lock", {}, _lock(), changed) == "everything"
 
 
 def test_a_new_lock_runs_everything(ci_paths: ModuleType) -> None:
