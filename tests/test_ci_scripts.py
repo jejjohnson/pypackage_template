@@ -12,6 +12,7 @@ import subprocess
 import sys
 from pathlib import Path
 from types import ModuleType
+from typing import Any
 
 import pytest
 
@@ -170,18 +171,51 @@ def test_failure_issue(
 # --- The check on what a unit test reads (R2), in a small repository ----------
 
 
-def test_a_docs_read_is_found_wherever_it_happens(tmp_path: Path) -> None:
-    """In the test, in a shared fixture after its first use, and at import."""
-    scripts = tmp_path / ".github" / "scripts"
+def _run_plugin(folder: Path, tests: dict[str, str], **options: str) -> dict[str, Any]:
+    """Run ``tests`` as a repository's unit tier; return the plugin's report."""
+    scripts = folder / ".github" / "scripts"
     scripts.mkdir(parents=True)
     for name in ("ci_paths.py", "ci_tiers.py"):
         (scripts / name).write_text((SCRIPTS / name).read_text())
-    (tmp_path / "pyproject.toml").write_text("")
-    (tmp_path / "README.md").write_text("text")
-    tests = tmp_path / "tests"
-    tests.mkdir()
-    (tests / "test_a.py").write_text(
-        """
+    (folder / "pyproject.toml").write_text("")
+    (folder / "README.md").write_text("text")
+    (folder / "tests").mkdir()
+    for name, text in tests.items():
+        (folder / "tests" / name).write_text(text)
+    report = folder / "report.json"
+    environment = {
+        **{k: v for k, v in os.environ.items() if not k.startswith("CI_")},
+        "PYTHONPATH": str(scripts),
+        "CI_TIER": "unit",
+        "CI_REPORT": str(report),
+        **options,
+    }
+    command = [sys.executable, "-m", "pytest", "-q", "-p", "ci_tiers", "-p"]
+    subprocess.run(
+        [*command, "no:cacheprovider", "tests"],
+        cwd=folder,
+        env=environment,
+        capture_output=True,
+    )
+    return json.loads(report.read_text())
+
+
+def test_the_budget_fails_only_the_files_a_pull_request_changes(tmp_path: Path) -> None:
+    slow = "import time\ndef test_slow(): time.sleep(0.2)\ndef test_quick(): pass\n"
+    report = _run_plugin(
+        tmp_path,
+        {"test_a.py": slow, "test_b.py": slow},
+        CI_BUDGET="0.1",
+        CI_CHANGED_TESTS="tests/test_a.py",
+    )
+    assert report["wrong_tier"] == {"tests/test_a.py::test_slow": "slow"}
+    assert report["failed"] == ["tests/test_a.py::test_slow"]
+    assert list(report["over_budget"]) == ["tests/test_b.py::test_slow"]
+
+
+def test_a_docs_read_is_found_wherever_it_happens(tmp_path: Path) -> None:
+    """In the test, in a shared fixture after its first use, and at import."""
+    reads_late = """
 from pathlib import Path
 import pytest
 README = Path(__file__).parents[1] / "README.md"
@@ -195,31 +229,18 @@ def test_direct(): README.read_text()
 def test_first(shared): pass
 def test_second(shared): pass
 """
-    )
-    (tests / "test_b.py").write_text(
-        """
+    reads_at_import = """
 from pathlib import Path
 TEXT = (Path(__file__).parents[1] / "README.md").read_text()
 
 def test_import(): pass
 """
+    report = _run_plugin(
+        tmp_path,
+        {"test_a.py": reads_late, "test_b.py": reads_at_import},
+        CI_INPUTS="1",
     )
-    report = tmp_path / "report.json"
-    environment = {
-        **os.environ,
-        "PYTHONPATH": str(scripts),
-        "CI_TIER": "unit",
-        "CI_INPUTS": "1",
-        "CI_REPORT": str(report),
-    }
-    command = [sys.executable, "-m", "pytest", "-q", "-p", "ci_tiers", "-p"]
-    subprocess.run(
-        [*command, "no:cacheprovider", "tests"],
-        cwd=tmp_path,
-        env=environment,
-        capture_output=True,
-    )
-    assert sorted(json.loads(report.read_text())["wrong_tier"]) == [
+    assert sorted(report["wrong_tier"]) == [
         "tests/test_a.py::test_direct",
         "tests/test_a.py::test_first",
         "tests/test_a.py::test_second",

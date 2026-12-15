@@ -131,7 +131,7 @@ Most rules here are tests, so CI tells you when one breaks. Read a test's docstr
 | `tests/test_plugin_skill.py` | The downstream plugin's worked example runs and its quoted numbers hold; every name the plugin skill and reviewer mention exists |
 | `[tool.coverage.report] fail_under = 90` | Coverage of `src/mypackage` in every whole coverage run: CI (on the unit tier) and `uv run poe test-cov` |
 | `strict_markers = true` | Only the registered tier markers (`docs`, `slow`, `integration`, `validation`) exist |
-| `.github/scripts/ci_tiers.py`, loaded in CI | A unit test takes at most 5 s, and reads no file that a docs-only pull request could change |
+| `.github/scripts/ci_tiers.py`, loaded in CI | A unit test in a file the pull request changes takes at most 5 s, and no unit test reads a file that a docs-only pull request could change |
 | ruff (`select = E, F, I, UP, B, SIM, RUF`), ty | Lint (the whole repo, notebook code cells included), format, types on `src/mypackage` and `scripts` |
 
 ## Recipes
@@ -193,7 +193,7 @@ uv run pytest --no-cov tests/test_stats.py::TestSummarize::test_known_values -v
 
 The tiers, their names and the workflows are the same in every repository of the stack; the rules are in geostack's [testing strategy](https://github.com/jejjohnson/geostack/blob/main/docs/design/testing_strategy.md). The markers are registered in `pyproject.toml` (`strict_markers = true`):
 
-- **Unmarked (unit):** offline, deterministic, at most 5 s. CI fails an unmarked test that takes longer.
+- **Unmarked (unit):** offline, deterministic, at most 5 s. CI fails an unmarked test that takes longer when the pull request changes its file, and lists the others in the job summary, because the first test to need a compiled JAX function pays for it.
 - **`@pytest.mark.docs`:** reads a README, a docs page, a notebook or a skill card. A docs-only pull request runs only these, so CI fails an unmarked test that opens such a file.
 - **`@pytest.mark.slow`:** correct but over 5 s (a large sweep, a long fit). Make it smaller first. For a parametrised test, mark only the expensive cases (`pytest.param(..., marks=pytest.mark.slow)`).
 - **`@pytest.mark.integration`:** an end-to-end workflow, or several stack libraries together.
