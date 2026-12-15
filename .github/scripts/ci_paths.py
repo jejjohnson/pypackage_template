@@ -39,8 +39,9 @@ DOCS_CODE = (
     "scripts/check_docs.py",
     "scripts/review_guidelines.py",
     "scripts/skill_shelf.py",
-    "tests/test_build_docs.py",
-    "tests/test_capabilities.py",
+    "tests/*test_build_docs.py",
+    "tests/*test_capabilities.py",
+    "tests/*test_review_guidelines.py",
 )
 META = (
     "*/py.typed",
@@ -109,7 +110,7 @@ def classify(path: str, table: dict[str, Any] | None = None) -> str:
         return "docs"
     if _match(path, META):
         return "meta"
-    if path in DOCS_CODE:
+    if _match(path, DOCS_CODE):
         return "docs"
     # a README inside a test or source tree is an input of that code
     if re.match(r"(packages/[^/]+/)?(src|tests)/", path):
