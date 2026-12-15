@@ -201,16 +201,26 @@ def _run_plugin(folder: Path, tests: dict[str, str], **options: str) -> dict[str
 
 
 def test_the_budget_fails_only_the_files_a_pull_request_changes(tmp_path: Path) -> None:
-    slow = "import time\ndef test_slow(): time.sleep(0.2)\ndef test_quick(): pass\n"
+    slow = """
+import time
+def test_slow(): time.sleep(0.5)
+def test_over(): time.sleep(0.3)
+def test_quick(): pass
+"""
     report = _run_plugin(
         tmp_path,
         {"test_a.py": slow, "test_b.py": slow},
-        CI_BUDGET="0.1",
+        CI_BUDGET="0.2",
         CI_CHANGED_TESTS="tests/test_a.py",
     )
     assert report["wrong_tier"] == {"tests/test_a.py::test_slow": "slow"}
     assert report["failed"] == ["tests/test_a.py::test_slow"]
-    assert list(report["over_budget"]) == ["tests/test_b.py::test_slow"]
+    assert sorted(report["over_budget"]) == [
+        "tests/test_a.py::test_over",
+        "tests/test_a.py::test_slow",
+        "tests/test_b.py::test_over",
+        "tests/test_b.py::test_slow",
+    ]
 
 
 def test_a_docs_read_is_found_wherever_it_happens(tmp_path: Path) -> None:
