@@ -44,7 +44,6 @@ DOCS_CODE = (
     "tests/*test_review_guidelines.py",
 )
 META = (
-    "*/py.typed",
     ".github/*",
     ".claude-plugin/*",
     "LICENSE*",

@@ -68,7 +68,6 @@ def workspace(tmp_path: Path) -> Path:
         ("scripts/build_docs.py", "docs"),
         ("tests/fast/test_build_docs.py", "docs"),
         ("scripts/simulate.py", "source"),
-        ("src/pkg/py.typed", "meta"),
         ("a-new-kind-of-file", "everything"),
     ],
 )
