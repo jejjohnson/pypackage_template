@@ -37,6 +37,7 @@ _BLOCKS = re.compile(r"```python\n(.*?)```", re.S)
 # The example is pure Python on 20 numbers and runs in milliseconds, so it
 # sits in the fast tier; an example that fits or compiles for over a second
 # would be marked ``@pytest.mark.slow``.
+@pytest.mark.docs
 def test_worked_example_runs_and_its_claims_hold() -> None:
     (block,) = [b for b in _BLOCKS.findall(SKILL.read_text()) if "readings" in b]
     ns: dict = {}
@@ -71,6 +72,7 @@ def test_worked_example_runs_and_its_claims_hold() -> None:
     assert ns["message"].startswith("Standardize is not fitted")
 
 
+@pytest.mark.docs
 @pytest.mark.parametrize("path", [SKILL, AGENT], ids=lambda p: p.name)
 def test_named_api_is_current(path: Path) -> None:
     stale = []

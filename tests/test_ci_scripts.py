@@ -1,0 +1,154 @@
+"""The planning half of the synced CI scripts (`.github/scripts/ci*.py`).
+
+Only the template tests them; a repository that receives a copy does not.
+"""
+
+from __future__ import annotations
+
+import importlib
+import json
+from pathlib import Path
+from types import ModuleType
+
+import pytest
+
+
+SCRIPTS = Path(__file__).resolve().parents[1] / ".github" / "scripts"
+if not SCRIPTS.is_dir():
+    # A built distribution ships tests/ without the repository root.
+    pytest.skip(".github/scripts is not present", allow_module_level=True)
+
+
+@pytest.fixture
+def ci_paths(monkeypatch: pytest.MonkeyPatch) -> ModuleType:
+    monkeypatch.syspath_prepend(str(SCRIPTS))
+    return importlib.import_module("ci_paths")
+
+
+@pytest.fixture
+def ci(ci_paths: ModuleType) -> ModuleType:
+    return importlib.import_module("ci")
+
+
+@pytest.fixture
+def workspace(tmp_path: Path) -> Path:
+    """Three packages: ``top`` needs ``mid``, which needs ``my-core``."""
+    for name, needs in {
+        "core": '[project]\nname = "my-core"\n',
+        "mid": '[project]\nname = "mid"\ndependencies = ["My_Core>=1"]\n',
+        "top": '[project]\nname = "top"\n[dependency-groups]\ndev = ["mid"]\n',
+    }.items():
+        folder = tmp_path / "packages" / name
+        folder.mkdir(parents=True)
+        (folder / "pyproject.toml").write_text(needs)
+    return tmp_path
+
+
+@pytest.mark.parametrize(
+    ("path", "expected"),
+    [
+        ("README.md", "docs"),
+        ("docs/design/prototypes/model.py", "docs"),
+        ("packages/core/README.md", "docs"),
+        ("packages/core/docs/page.md", "docs"),
+        (".github/copilot-instructions.md", "docs"),
+        ("src/pkg/data/README.md", "source"),
+        ("packages/core/src/core/a.py", "source"),
+        ("tests/test_a.py", "source"),
+        (".github/ISSUE_TEMPLATE/bug.md", "meta"),
+        (".github/workflows/lint.yml", "meta"),
+        (".github/workflows/ci.yml", "everything"),
+        (".github/scripts/ci_paths.py", "everything"),
+        ("uv.lock", "everything"),
+        ("pixi.toml", "everything"),
+        ("a-new-kind-of-file", "everything"),
+    ],
+)
+def test_change_class(ci_paths: ModuleType, path: str, expected: str) -> None:
+    assert ci_paths.classify(path) == expected
+
+
+def test_a_repository_can_declare_a_path(ci_paths: ModuleType) -> None:
+    table = {"paths": {"docs": ["gallery/*"]}}
+    assert ci_paths.classify("gallery/a.png", table) == "docs"
+
+
+def test_consumers_are_transitive(ci_paths: ModuleType, workspace: Path) -> None:
+    assert ci_paths.consumers(workspace) == {
+        "core": {"core", "mid", "top"},
+        "mid": {"mid", "top"},
+        "top": {"top"},
+    }
+
+
+def test_a_package_change_keeps_the_workspace_tests(ci: ModuleType) -> None:
+    lane = ci.Lane(paths=("tests", "packages/core/tests", "packages/mid/tests"))
+    assert ci._selected(lane, {"mid"}) == ("tests", "packages/mid/tests")
+    assert ci._selected(lane, None) == lane.paths
+    assert ci._selected(ci.Lane(paths=("packages/core/tests",)), {"mid"}) is None
+
+
+@pytest.mark.parametrize(
+    ("spec", "expected"),
+    [(">=3.12", ["3.12", "3.14"]), (">=3.12,<3.14", ["3.12", "3.13"])],
+)
+def test_weekly_pythons(ci: ModuleType, spec: str, expected: list[str]) -> None:
+    pyproject = {"project": {"requires-python": spec}}
+    assert ci._pythons(pyproject, weekly=False) == ["3.12"]
+    assert ci._pythons(pyproject, weekly=True) == expected
+
+
+# --- The failure issue (R9), against a stand-in for `gh` ---------------------
+
+JOB = {
+    "key": "unit-tests-1-3.12-ubuntu-latest",
+    "python": "3.12",
+    "os": "ubuntu-latest",
+}
+TITLE = "CI failure on main: unit tests, Python 3.12, Ubuntu"
+OPEN = {"number": 7, "title": TITLE, "body": f"- Commit: {'a' * 40}"}
+
+
+@pytest.mark.parametrize(
+    ("result", "issues", "newer", "expected"),
+    [
+        ({"ok": False, "failed": ["tests/test_a.py::test_b"]}, [], True, ["create"]),
+        (None, [], True, ["create"]),
+        ({"ok": False, "failed": []}, [OPEN], True, ["comment", "edit"]),
+        ({"ok": True, "failed": []}, [OPEN], True, ["close"]),
+        ({"ok": True, "failed": []}, [OPEN], False, []),
+        ({"ok": True, "failed": []}, [], True, []),
+        ({"ok": True, "failed": []}, [OPEN | {"title": "another tier"}], True, []),
+    ],
+    ids=["new", "no-result", "again", "fixed", "late-pass", "green", "other-tier"],
+)
+def test_failure_issue(
+    ci: ModuleType,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    result: dict | None,
+    issues: list[dict],
+    newer: bool,
+    expected: list[str],
+) -> None:
+    if result is not None:
+        (tmp_path / "result-x.json").write_text(
+            json.dumps({"key": JOB["key"], **result})
+        )
+    calls: list[str] = []
+    monkeypatch.setattr(ci, "REPORTS", tmp_path)
+    monkeypatch.setattr(ci, "_out", lambda *command: json.dumps(issues))
+    monkeypatch.setattr(ci, "_api", lambda path, query: "#1")
+    monkeypatch.setattr(ci, "_contains", lambda repo, commit, head: newer)
+    monkeypatch.setattr(
+        ci.subprocess,
+        "run",
+        lambda command, **_: (
+            calls.append(command[2]) if command[1] == "issue" else None
+        ),
+    )
+    for name in ("GITHUB_REPOSITORY", "GITHUB_RUN_ID"):
+        monkeypatch.setenv(name, "1")
+    monkeypatch.setenv("GITHUB_SHA", "b" * 40)
+    ci.issue(json.dumps([JOB]))
+    assert calls == expected

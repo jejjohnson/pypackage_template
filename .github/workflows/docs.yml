@@ -1,9 +1,8 @@
 name: Docs
 
-# Every pull request triggers this, whatever its base, so the top of a stack
-# is tested. The scope job runs the full docs build only at the bottom of a stack
-# (the PR targets main) and at its top; a middle layer gets the fast gates in
-# lint.yml and typecheck.yml. To run it on a middle layer:
+# The scope job decides whether a pull request needs the site built: it does
+# when docs or source changed and no pull request stacked on it runs instead.
+# To build any branch:
 #   gh workflow run docs.yml --ref <branch>
 on:
   push:
@@ -20,29 +19,14 @@ permissions:
 
 jobs:
   scope:
-    runs-on: ubuntu-latest
+    uses: ./.github/workflows/stack-top.yml
     permissions:
       contents: read
       pull-requests: read
-    outputs:
-      full: ${{ steps.position.outputs.full }}
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          sparse-checkout: .github/scripts
-      - id: position
-        env:
-          GH_TOKEN: ${{ github.token }}
-          EVENT: ${{ github.event_name }}
-          REPO: ${{ github.repository }}
-          BASE: ${{ github.base_ref }}
-          HEAD_REF: ${{ github.head_ref }}
-          DEFAULT: ${{ github.event.repository.default_branch }}
-        run: bash .github/scripts/stack-position.sh
 
   build:
     needs: scope
-    if: needs.scope.outputs.full == 'true'
+    if: needs.scope.outputs.docs-build == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7

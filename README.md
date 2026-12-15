@@ -227,15 +227,15 @@ fail_under = 90
   Google-style docstring is executed. Documentation that drifts from the code
   fails the build. `ruff format` is configured with `docstring-code-format`
   so those examples are formatted like real source.
-- Fast local run (no coverage): `uv run poe test` (skips coverage collection for speed)
-- Coverage runs (with reports + gate): `uv run pytest` or `uv run poe test-cov`, and in CI
+- Unit tier (unmarked tests, at most 5 s each): `uv run poe test`. Docs, slow and integration tests: `uv run poe test-docs` and `uv run poe test-extended`
+- Coverage runs (with reports + gate): `uv run pytest` or `uv run poe test-cov`, and the unit tier in CI
 - Coverage report (when enabled): terminal summary + `coverage.xml` for Codecov upload
 - **Coverage gate:** `fail_under = 90` — coverage-enabled runs and CI fail if coverage drops below 90% (the bundled example sits at 100%)
-- CI matrix: Python 3.12 and 3.13
+- CI runs a pull request's unit and docs tests on the lowest supported Python, picked by what changed; slow and integration tests run after the merge, and everything runs weekly on the newest Python too. A failure on main files an issue. See "Test tiers" in `AGENTS.md`
 
-> **What:** pytest with a 90% coverage gate and executable doctests wired in — `uv run poe test` is fast (no coverage), while CI and `uv run poe test-cov` enforce the gate and upload results to Codecov.
+> **What:** pytest with a 90% coverage gate and executable doctests wired in — `uv run poe test` is fast (no coverage), while `uv run poe test-cov` and CI enforce the gate, and CI uploads results to Codecov.
 
-> **Why a coverage gate?** Prevents silent regressions. The matrix catches version-specific bugs that single-version CI misses.
+> **Why a coverage gate?** Prevents silent regressions. The weekly run on the newest Python catches version-specific bugs without slowing every pull request.
 
 ---
 
@@ -484,13 +484,16 @@ Every common task is a [Poe the Poet](https://poethepoet.natn.io) task defined i
 | `uv run poe` | List every task with its description |
 | `uv run poe install` | Install all dependency groups via uv + pre-commit hooks |
 | `uv run poe init` | Bootstrap `.env` from `.env.example` |
-| `uv run poe test` | Run tests (no coverage) |
+| `uv run poe test` | Run the unit tier (no coverage) |
+| `uv run poe test-docs` | Run the tests that read docs |
+| `uv run poe test-extended` | Run the slow and integration tests |
+| `uv run poe test-all` | Run every tier |
 | `uv run poe test-cov` | Run tests with coverage report and the 90 % gate |
 | `uv run poe lint` | Lint with ruff (no autofix) |
 | `uv run poe format` | Format with ruff (format + autofix) |
 | `uv run poe format-check` | Check formatting without changing files |
 | `uv run poe typecheck` | Type-check with ty |
-| `uv run poe check` | Everything CI checks: lint, format-check, typecheck, test-cov |
+| `uv run poe check` | lint, format-check, typecheck, test-cov |
 | `uv run poe precommit` | Run pre-commit hooks on all files |
 | `uv run poe build` | Build wheel and sdist |
 | `uv run poe clean` | Remove build artefacts and caches |
