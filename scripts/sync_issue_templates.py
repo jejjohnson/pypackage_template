@@ -55,8 +55,21 @@ ALWAYS = (
     ".github/pull_request_template.md",
     ".github/workflows/add-to-project.yml",
     ".github/scripts/add-to-project.sh",
-    ".github/scripts/stack-position.sh",
     ".github/scripts/link-issues.sh",
+)
+
+# The testing standard. A repository adopts it in a pull request of its own
+# (markers, [tool.geostack.ci], slow tests marked); from then on this script
+# keeps these files in step, and it never adds them to a repository without
+# the first one.
+CI_STANDARD = (
+    ".github/scripts/ci.py",
+    ".github/scripts/ci_paths.py",
+    ".github/scripts/ci_tiers.py",
+    ".github/actions/run-tier/action.yml",
+    ".github/workflows/ci.yml",
+    ".github/workflows/full-tests.yml",
+    ".github/workflows/stack-top.yml",
 )
 
 # Not synced: scripts/review_guidelines.py imports cyclopts and loguru, which a
@@ -131,7 +144,7 @@ def _source_files() -> dict[str, bytes]:
     files.update(
         {
             path: (TEMPLATE_ROOT / path).read_bytes()
-            for path in (*UPDATE_IF_PRESENT, *ALWAYS)
+            for path in (*UPDATE_IF_PRESENT, *ALWAYS, *CI_STANDARD)
         }
     )
     return files
@@ -184,7 +197,10 @@ def _plan(repo: Path, source: dict[str, bytes]) -> Plan:
     """Compare the source templates with the repository's default branch."""
     base = _default_base(repo)
     added, changed = [], []
+    adopted = _blob(repo, base, CI_STANDARD[0]) is not None
     for path, content in source.items():
+        if path in CI_STANDARD and not adopted:
+            continue
         current = _blob(repo, base, path)
         if current is None:
             if path not in UPDATE_IF_PRESENT:
@@ -264,7 +280,7 @@ def commit(
     """
     managed = [
         str(SOURCE_DIR),
-        *(str(TEMPLATE_ROOT / p) for p in (*UPDATE_IF_PRESENT, *ALWAYS)),
+        *(str(TEMPLATE_ROOT / p) for p in (*UPDATE_IF_PRESENT, *ALWAYS, *CI_STANDARD)),
     ]
     if _git(TEMPLATE_ROOT, "status", "--porcelain", "--", *managed):
         logger.error("Commit the issue templates first, so the sync names a commit")

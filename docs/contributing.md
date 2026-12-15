@@ -194,7 +194,7 @@ An issue's id comes from `gh api repos/{owner}/{repo}/issues/<N> --jq .id`. The 
 
 ## CI on stacked pull requests
 
-Every pull request runs the fast gates (`lint.yml`, `typecheck.yml`), whatever its base. The test suite (`ci.yml`) and the docs build (`docs.yml`) run in full only at the two ends of a stack: the bottom, which targets `main`, and the top, which holds every change. A middle layer skips them; `.github/scripts/stack-position.sh` decides, and its notice says why.
+Every pull request runs the fast gates (`lint.yml`, `typecheck.yml`), whatever its base. The tests (`ci.yml`) and the docs build (`docs.yml`) run once per stack, at the top: a pull request skips them when an open pull request stacked on it already holds its head commit. The top runs what every layer below it needs. `.github/workflows/stack-top.yml` decides.
 
 Open a stack's PRs top-down once every layer is built, so each lower PR already has a child when its first run decides. To run the full suite on a middle layer, for example to debug it:
 
@@ -230,7 +230,8 @@ Run these locally before opening a PR:
 uv run poe format       # ruff format . + ruff check --fix .   (applies changes)
 uv run poe lint         # ruff check .                         (CI-style check)
 uv run poe typecheck    # ty check
-uv run poe test         # pytest
+uv run poe test         # the unit tier
+uv run poe test-docs    # tests that read docs
 ```
 
 Note that `uv run poe format` **mutates files** — it formats and applies autofixes. `uv run poe lint` is the CI-parity read-only check. Run `uv run poe format` first, commit the result, then run `uv run poe lint` / `uv run poe test` to verify.
