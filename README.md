@@ -488,7 +488,7 @@ Every common task is a [Poe the Poet](https://poethepoet.natn.io) task defined i
 | `uv run poe test` | Run the unit tier (no coverage) |
 | `uv run poe test-docs` | Run the tests that read docs |
 | `uv run poe test-extended` | Run the slow and integration tests |
-| `uv run poe test-all` | Run every tier |
+| `uv run poe test-all` | Run every tier but the proofs |
 | `uv run poe test-cov` | Run tests with coverage report and the 90 % gate |
 | `uv run poe lint` | Lint with ruff (no autofix) |
 | `uv run poe format` | Format with ruff (format + autofix) |
