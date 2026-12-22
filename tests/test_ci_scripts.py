@@ -10,6 +10,7 @@ import json
 import os
 import subprocess
 import sys
+from itertools import product
 from pathlib import Path
 from types import ModuleType
 from typing import Any
@@ -68,6 +69,8 @@ def workspace(tmp_path: Path) -> Path:
         ("scripts/build_docs.py", "docs"),
         ("tests/fast/test_build_docs.py", "docs"),
         ("scripts/simulate.py", "source"),
+        ("tests/proofs/test_noether_flux.py", "proof"),
+        ("lean/Noether/Proofs/Flux.lean", "proof"),
         ("a-new-kind-of-file", "everything"),
     ],
 )
@@ -216,6 +219,100 @@ def test_weekly_pythons(ci: ModuleType, spec: str, expected: list[str]) -> None:
     pyproject = {"project": {"requires-python": spec}}
     assert ci._pythons(pyproject, weekly=False) == ["3.12"]
     assert ci._pythons(pyproject, weekly=True) == expected
+
+
+# --- The proofs --------------------------------------------------------------
+
+
+def _planned(
+    ci: ModuleType, root: Path, monkeypatch: pytest.MonkeyPatch, *changed: str, **kw
+) -> set[str]:
+    """The tiers that a pull request changing ``changed`` runs in ``root``."""
+    (root / "pyproject.toml").write_text('[project]\nrequires-python = ">=3.12"\n')
+    outputs: dict[str, Any] = {}
+    monkeypatch.setattr(ci, "ROOT", root)
+    monkeypatch.setattr(ci, "_emit", outputs.__setitem__)
+    monkeypatch.delenv("GITHUB_EVENT_PATH", raising=False)
+    monkeypatch.setenv("GITHUB_EVENT_NAME", "pull_request")
+    classes = {path: ci.classify_change(path, {}, None, None) for path in changed}
+    monkeypatch.setattr(ci, "_changed", lambda *_: classes)
+    ci.plan(**kw)
+    return {tier for tier in ci.TIERS if outputs[tier]}
+
+
+@pytest.mark.parametrize(
+    ("changed", "expected"),
+    [
+        ("tests/proofs/test_noether_a.py", {"proof"}),
+        ("src/pkg/a.py", {"unit", "docs"}),
+        ("README.md", {"docs"}),
+    ],
+)
+def test_only_a_change_to_the_proofs_runs_them(
+    ci: ModuleType,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    changed: str,
+    expected: set[str],
+) -> None:
+    (tmp_path / "tests" / "proofs").mkdir(parents=True)
+    assert _planned(ci, tmp_path, monkeypatch, changed) == expected
+
+
+@pytest.mark.parametrize("has_proofs", [True, False])
+def test_the_weekly_run_proves_what_there_is(
+    ci: ModuleType, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, has_proofs: bool
+) -> None:
+    if has_proofs:
+        (tmp_path / "tests" / "proofs").mkdir(parents=True)
+    expected = set(ci.TIERS) - (set() if has_proofs else {"proof"})
+    assert _planned(ci, tmp_path, monkeypatch, weekly=True) == expected
+
+
+def test_a_theorem_is_proved_once(ci: ModuleType, tmp_path: Path, monkeypatch) -> None:
+    """One job on one worker, whatever Pythons, systems and lanes the repository has."""
+    (tmp_path / "tests" / "proofs").mkdir(parents=True)
+    monkeypatch.setattr(ci, "ROOT", tmp_path)
+    lanes = [ci.Lane(sync=("--extra", "test"), pytest=("-n", "2"), shards=2)] * 2
+    jobs = ci._matrix("proof", lanes, set(), ["3.12", "3.14"], ["ubuntu", "macos"])
+    assert [(job["python"], job["os"]) for job in jobs] == [("3.12", "ubuntu")]
+    (lane,) = ci._tier_lanes("proof", lanes)
+    assert (lane.pytest, lane.sync) == ((), ("--extra", "test", "--group", "proof"))
+
+
+def test_a_skipped_proof_fails(tmp_path: Path) -> None:
+    tests = """
+import pytest
+def test_no_lean(): pytest.skip("Lean not available")
+@pytest.mark.xfail(strict=True)
+def test_false_claim(): assert False
+"""
+    report = _run_plugin(tmp_path, {"test_a.py": tests}, CI_TIER="proof")
+    assert report["failed"] == ["tests/test_a.py::test_no_lean"]
+
+
+def test_a_skipped_module_of_proofs_fails(tmp_path: Path) -> None:
+    files = {
+        "test_a.py": 'import pytest\npytest.importorskip("no_such_package")\n',
+        "test_b.py": "def test_proved(): pass\n",
+    }
+    report = _run_plugin(tmp_path, files, CI_TIER="proof")
+    assert report["failed"] == ["tests/test_a.py"]
+
+
+def test_a_new_noether_runs_the_proofs(ci: ModuleType) -> None:
+    """Its pin is in a group that no other tier installs."""
+    old, new = (f'[dependency-groups]\nproof = ["noether-jax=={v}"]' for v in "12")
+    assert ci.classify_change("pyproject.toml", {}, old, new) == "proof"
+
+
+def test_a_test_is_in_one_tier(ci: ModuleType) -> None:
+    """Also one that carries several markers."""
+    markers = ("docs", "slow", "integration", "validation", "proof")
+    for held in product([False, True], repeat=len(markers)):
+        names = dict(zip(markers, held, strict=True))
+        tiers = [tier for tier, rule in ci.SELECT.items() if eval(rule, {}, names)]
+        assert len(tiers) == 1, names
 
 
 # --- The failure issue (R9), against a stand-in for `gh` ---------------------

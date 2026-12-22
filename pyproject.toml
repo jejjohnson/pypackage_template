@@ -111,6 +111,7 @@ markers = [
     "slow: correct but over the 5 s unit budget; runs after the merge",
     "integration: an end-to-end workflow, or several stack libraries together; runs after the merge",
     "validation: compares with a reference outside the repository; runs weekly",
+    "proof: a Lean proof in tests/proofs; needs Lean; runs weekly",
 ]
 addopts = """\
     --doctest-modules \
@@ -224,7 +225,7 @@ help = "Run the slow and integration tests (CI runs them after the merge)"
 cmd = "uv run --script .github/scripts/ci.py run extended"
 
 [tool.poe.tasks.test-all]
-help = "Run every tier, validation included"
+help = "Run every tier but the proofs, validation included"
 cmd = "uv run --script .github/scripts/ci.py run all"
 
 [tool.poe.tasks.test-cov]

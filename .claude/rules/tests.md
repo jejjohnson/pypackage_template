@@ -23,7 +23,7 @@ Most rules here are tests, so CI tells you when one breaks. Read a test's docstr
 | `tests/test_build_docs.py` | The two-tool docs pipeline: inventory parsing, anchor repair, link checking, the inventory port and the absolute nav URL in `docs/myst.yml`, the files copied to the site root (`ROOT_FILES`) |
 | `tests/test_plugin_skill.py` | The downstream plugin's worked example runs and its quoted numbers hold; every name the plugin skill and reviewer mention exists |
 | `[tool.coverage.report] fail_under = 90` | Coverage of `src/mypackage` in every whole coverage run: CI (on the unit tier) and `uv run poe test-cov` |
-| `strict_markers = true` | Only the registered tier markers (`docs`, `slow`, `integration`, `validation`) exist |
+| `strict_markers = true` | Only the registered tier markers (`docs`, `slow`, `integration`, `validation`, `proof`) exist |
 | `.github/scripts/ci_tiers.py`, loaded in CI | A unit test in a file the pull request changes takes at most 10 s, twice the budget, and no unit test reads a file that a docs-only pull request could change |
 | ruff (`select = E, F, I, UP, B, SIM, RUF`), ty | Lint (the whole repo, notebook code cells included), format, types on `src/mypackage` and `scripts` |
 
@@ -36,15 +36,26 @@ The tiers, their names and the workflows are the same in every repository of the
 - **`@pytest.mark.slow`:** correct but over 5 s (a large sweep, a long fit). Make it smaller first. For a parametrised test, mark only the expensive cases (`pytest.param(..., marks=pytest.mark.slow)`).
 - **`@pytest.mark.integration`:** an end-to-end workflow, or several stack libraries together.
 - **`@pytest.mark.validation`:** compares with a reference outside the repository: published numbers, data, another implementation.
+- **`@pytest.mark.proof`:** a claim about the code that [noether](https://github.com/pmocz/noether) proves in Lean, in `tests/proofs/`. None here; a repository that has some follows "Proofs" below.
 
 | Event | Tiers |
 |---|---|
 | Pull request | unit and docs, by what changed |
 | Pull request with the `ci:full` label | slow and integration too |
+| Pull request that changes `tests/proofs/`, `lean/` or the `proof` dependency group, or has the `ci:proof` label | the proofs too |
 | Push to main, or `gh workflow run ci.yml --ref <branch>` | unit, docs, slow, integration |
-| Weekly (`full-tests.yml`) | all, on the lowest and the newest Python |
+| Weekly (`full-tests.yml`) | all, on the lowest and the newest Python; the proofs on the lowest only |
 
 A failure on main files an issue labelled `ci-failure`, and the next run that passes the same tests closes it. `uv run --script .github/scripts/ci.py plan origin/main` shows what a branch would run. A change to `pyproject.toml` or `uv.lock` that only reaches the docs tools, the linters, the `poe` tasks or the version counts as docs, so it runs no unit test. What differs from other repositories goes in `[tool.geostack.ci]` in `pyproject.toml`; `ci.yml` and the `ci*.py` scripts are synced from pypackage_template and are never edited in a copy.
+
+## Proofs
+
+A proof holds for every value of the arrays, where a test holds for the ones it tries. It treats numbers as exact, so it says nothing about rounding: keep the numerical test of the same property. To add the first ones to a repository:
+
+- Put the claims in `tests/proofs/test_noether_<area>.py`, starting with `pytest.importorskip("noether")`, and a `conftest.py` beside them that marks its own folder's items `proof` (the hook sees every item of the run, so filter on `item.path`). Say in the docstring whether a claim holds for every array size or for one size.
+- Beside each group of claims, put one that is false and must fail (`expect_fail=`).
+- Add a `proof` dependency group with `noether-jax` pinned to one version, never in `dev`, and a `test-proofs` task that runs `uv run --script .github/scripts/ci.py run proof`. It needs [elan](https://lean-lang.org/install/) and about 12 GB; the first run downloads Lean's library in about 3 minutes.
+- Commit the proofs finished by hand, in `lean/Noether/Proofs/`, and ignore the rest of `lean/` and `.noether/`: `noether init` writes them.
 
 ## Tests that assert on random draws
 
