@@ -42,7 +42,8 @@ The tiers, their names and the workflows are the same in every repository of the
 |---|---|
 | Pull request | unit and docs, by what changed |
 | Pull request with the `ci:full` label | slow and integration too |
-| Pull request that changes `tests/proofs/`, `lean/` or the `proof` dependency group, or has the `ci:proof` label | the proofs too |
+| Pull request that changes the source, `tests/proofs/`, `lean/` or the dependencies | the proofs whose statement changed (see "Proofs") |
+| Pull request with the `ci:proof` label | every proof |
 | Push to main, or `gh workflow run ci.yml --ref <branch>` | unit, docs, slow, integration |
 | Weekly (`full-tests.yml`) | all, on the lowest and the newest Python; the proofs on the lowest only |
 
@@ -55,6 +56,7 @@ A proof holds for every value of the arrays, where a test holds for the ones it 
 - Put the claims in `tests/proofs/test_noether_<area>.py`, starting with `pytest.importorskip("noether")`, and a `conftest.py` beside them that marks its own folder's items `proof` (the hook sees every item of the run, so filter on `item.path`). Say in the docstring whether a claim holds for every array size or for one size.
 - Beside each group of claims, put one that is false and must fail (`expect_fail=`).
 - Add a `proof` dependency group with `noether-jax` pinned to one version, never in `dev`, and a `test-proofs` task that runs `uv run --script .github/scripts/ci.py run proof`. It needs [elan](https://lean-lang.org/install/) and about 12 GB; the first run downloads Lean's library in about 3 minutes.
+- On a pull request, CI traces every claim before and after the change and compares the Lean statements, which takes seconds and no Lean. It proves only the claims whose statement, hand proof or expected outcome changed; a new version of noether proves them all. So a change to a shared helper reaches every claim above it, and a refactoring that computes the same reaches none. `run proof --since origin/main` does the same locally.
 - Commit the proofs finished by hand, in `lean/Noether/Proofs/`, and ignore the rest of `lean/` and `.noether/`: `noether init` writes them.
 
 ## Tests that assert on random draws

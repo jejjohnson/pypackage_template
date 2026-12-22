@@ -232,6 +232,7 @@ def _planned(
     outputs: dict[str, Any] = {}
     monkeypatch.setattr(ci, "ROOT", root)
     monkeypatch.setattr(ci, "_emit", outputs.__setitem__)
+    monkeypatch.setattr(ci, "_out", lambda *_: "0123abc")
     monkeypatch.delenv("GITHUB_EVENT_PATH", raising=False)
     monkeypatch.setenv("GITHUB_EVENT_NAME", "pull_request")
     classes = {path: ci.classify_change(path, {}, None, None) for path in changed}
@@ -244,11 +245,12 @@ def _planned(
     ("changed", "expected"),
     [
         ("tests/proofs/test_noether_a.py", {"proof"}),
-        ("src/pkg/a.py", {"unit", "docs"}),
+        ("src/pkg/a.py", {"unit", "docs", "proof"}),
+        ("tests/test_a.py", {"unit", "docs"}),
         ("README.md", {"docs"}),
     ],
 )
-def test_only_a_change_to_the_proofs_runs_them(
+def test_a_change_that_can_reach_a_claim_checks_the_proofs(
     ci: ModuleType,
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
@@ -298,6 +300,65 @@ def test_a_skipped_module_of_proofs_fails(tmp_path: Path) -> None:
     }
     report = _run_plugin(tmp_path, files, CI_TIER="proof")
     assert report["failed"] == ["tests/test_a.py"]
+
+
+def _repository(root: Path, pin: str = "1") -> str:
+    """A git repository with two claims; returns its commit."""
+    (root / "tests" / "proofs").mkdir(parents=True, exist_ok=True)
+    (root / "tests" / "proofs" / "test_a.py").touch()
+    (root / "pyproject.toml").write_text(
+        f'[dependency-groups]\nproof = ["noether-jax=={pin}"]\n'
+    )
+    git = ["git", "-c", "user.name=t", "-c", "user.email=t@t"]
+    for command in (["init", "-q"], ["add", "-A"], ["commit", "-qm", "a"]):
+        subprocess.run([*git, *command], cwd=root, check=True)
+    shown = subprocess.run(
+        ["git", "rev-parse", "HEAD"], cwd=root, capture_output=True, text=True
+    )
+    return shown.stdout.strip()
+
+
+@pytest.mark.parametrize(
+    ("before", "after", "expected"),
+    [
+        ({"a": ["1"], "b": ["2"]}, {"a": ["1"], "b": ["2"]}, []),
+        ({"a": ["1"], "b": ["2"]}, {"a": ["1"], "b": ["3"]}, ["b"]),
+        ({}, {"a": ["1"]}, ["a"]),  # a new claim
+        ({"a": None}, {"a": None}, ["a"]),  # noether could not trace it
+        ({"a": ["1"]}, {}, None),  # nothing collected: prove all, and see why
+    ],
+)
+def test_only_the_claims_that_changed_are_proved(
+    ci: ModuleType,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    before: dict[str, Any],
+    after: dict[str, Any],
+    expected: list[str] | None,
+) -> None:
+    since = _repository(tmp_path)
+    monkeypatch.setattr(ci, "ROOT", tmp_path)
+    monkeypatch.setattr(
+        ci, "_claims", lambda root, _: after if root == tmp_path else before
+    )
+    assert ci._changed_claims(ci.Lane(), since) == expected
+
+
+def test_a_new_noether_proves_every_claim(
+    ci: ModuleType, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    since = _repository(tmp_path, "1")
+    _repository(tmp_path, "2")
+    monkeypatch.setattr(ci, "ROOT", tmp_path)
+    assert ci._changed_claims(ci.Lane(), since) is None
+
+
+def test_no_changed_claim_needs_no_lean(
+    ci: ModuleType, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(ci, "_changed_claims", lambda *_: [])
+    monkeypatch.setattr(ci, "_set_up_lean", lambda _: pytest.fail("fetched Lean"))
+    assert ci._prove(ci.Lane(), "0123abc", (), ()) == 0
 
 
 def test_a_new_noether_runs_the_proofs(ci: ModuleType) -> None:
